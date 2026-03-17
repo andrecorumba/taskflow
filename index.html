@@ -1,0 +1,1234 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TaskFlow — Timer de Tarefas</title>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&display=swap"
+        rel="stylesheet">
+    <style>
+        :root {
+            --bg-primary: #0a0a0f;
+            --bg-secondary: #12121a;
+            --bg-card: #1a1a26;
+            --bg-card-hover: #22222f;
+            --accent: #6c5ce7;
+            --accent-glow: rgba(108, 92, 231, 0.3);
+            --accent-light: #a29bfe;
+            --danger: #ff6b6b;
+            --danger-glow: rgba(255, 107, 107, 0.25);
+            --warning: #feca57;
+            --warning-glow: rgba(254, 202, 87, 0.2);
+            --success: #00d2d3;
+            --success-glow: rgba(0, 210, 211, 0.2);
+            --text-primary: #f0f0f5;
+            --text-secondary: #8888a0;
+            --text-muted: #55556a;
+            --border: rgba(255, 255, 255, 0.06);
+            --radius: 16px;
+            --radius-sm: 10px;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Outfit', sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* === BACKGROUND EFFECTS === */
+        body::before {
+            content: '';
+            position: fixed;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background:
+                radial-gradient(ellipse at 20% 20%, rgba(108, 92, 231, 0.08) 0%, transparent 50%),
+                radial-gradient(ellipse at 80% 80%, rgba(0, 210, 211, 0.05) 0%, transparent 50%),
+                radial-gradient(ellipse at 50% 50%, rgba(255, 107, 107, 0.03) 0%, transparent 60%);
+            z-index: 0;
+            pointer-events: none;
+            animation: bgFloat 20s ease-in-out infinite alternate;
+        }
+
+        @keyframes bgFloat {
+            0% {
+                transform: translate(0, 0) rotate(0deg);
+            }
+
+            100% {
+                transform: translate(-3%, -3%) rotate(3deg);
+            }
+        }
+
+        /* === NOISE OVERLAY === */
+        body::after {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        /* === LAYOUT === */
+        .app-container {
+            position: relative;
+            z-index: 1;
+            max-width: 720px;
+            margin: 0 auto;
+            padding: 40px 24px 80px;
+            min-height: 100vh;
+        }
+
+        /* === HEADER === */
+        .header {
+            text-align: center;
+            margin-bottom: 48px;
+        }
+
+        .logo {
+            font-size: 13px;
+            font-weight: 700;
+            letter-spacing: 6px;
+            text-transform: uppercase;
+            color: var(--accent);
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+
+        .logo::before,
+        .logo::after {
+            content: '';
+            width: 24px;
+            height: 1px;
+            background: var(--accent);
+            opacity: 0.4;
+        }
+
+        .header h1 {
+            font-size: 42px;
+            font-weight: 800;
+            letter-spacing: -1.5px;
+            background: linear-gradient(135deg, var(--text-primary) 0%, var(--text-secondary) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            line-height: 1.1;
+        }
+
+        .header p {
+            color: var(--text-muted);
+            font-size: 15px;
+            margin-top: 8px;
+            font-weight: 400;
+        }
+
+        /* === TOTAL TIME BAR === */
+        .total-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+            padding: 14px 20px;
+            margin-bottom: 32px;
+            backdrop-filter: blur(20px);
+        }
+
+        .total-bar .label {
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+        }
+
+        .total-bar .time {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 20px;
+            font-weight: 600;
+            color: var(--accent-light);
+        }
+
+        /* === FORM === */
+        .form-section {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 28px;
+            margin-bottom: 32px;
+            transition: all 0.3s ease;
+        }
+
+        .form-section:hover {
+            border-color: rgba(108, 92, 231, 0.15);
+        }
+
+        .form-title {
+            font-size: 16px;
+            font-weight: 600;
+            margin-bottom: 20px;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .form-title .icon {
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            background: linear-gradient(135deg, var(--accent), #8b7cf7);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 15px;
+        }
+
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr auto auto auto;
+            gap: 12px;
+            align-items: end;
+        }
+
+        .field label {
+            display: block;
+            font-size: 11px;
+            font-weight: 600;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            margin-bottom: 8px;
+        }
+
+        .field input {
+            width: 100%;
+            padding: 12px 16px;
+            background: var(--bg-primary);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+            color: var(--text-primary);
+            font-family: 'Outfit', sans-serif;
+            font-size: 14px;
+            font-weight: 500;
+            transition: all 0.2s ease;
+            outline: none;
+        }
+
+        .field input:focus {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px var(--accent-glow);
+        }
+
+        .field input::placeholder {
+            color: var(--text-muted);
+            font-weight: 400;
+        }
+
+        .field.time-field input {
+            width: 72px;
+            text-align: center;
+            font-family: 'JetBrains Mono', monospace;
+            font-weight: 600;
+        }
+
+        .btn {
+            padding: 12px 20px;
+            border: none;
+            border-radius: var(--radius-sm);
+            font-family: 'Outfit', sans-serif;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.25s ease;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            white-space: nowrap;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--accent), #8b7cf7);
+            color: white;
+            box-shadow: 0 4px 16px var(--accent-glow);
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 6px 24px var(--accent-glow);
+        }
+
+        .btn-start {
+            background: linear-gradient(135deg, var(--success), #00e6a0);
+            color: #0a0a0f;
+            box-shadow: 0 4px 16px var(--success-glow);
+            font-size: 15px;
+            padding: 14px 32px;
+        }
+
+        .btn-start:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 6px 28px var(--success-glow);
+        }
+
+        .btn-danger {
+            background: rgba(255, 107, 107, 0.12);
+            color: var(--danger);
+            border: 1px solid rgba(255, 107, 107, 0.15);
+        }
+
+        .btn-danger:hover {
+            background: rgba(255, 107, 107, 0.2);
+        }
+
+        .btn-ghost {
+            background: rgba(255, 255, 255, 0.04);
+            color: var(--text-secondary);
+            border: 1px solid var(--border);
+        }
+
+        .btn-ghost:hover {
+            background: rgba(255, 255, 255, 0.08);
+            color: var(--text-primary);
+        }
+
+        /* === TASK LIST === */
+        .task-list-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 16px;
+        }
+
+        .task-list-header h3 {
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+        }
+
+        .task-count {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 12px;
+            color: var(--text-muted);
+            background: var(--bg-card);
+            padding: 4px 10px;
+            border-radius: 20px;
+            border: 1px solid var(--border);
+        }
+
+        .task-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin-bottom: 24px;
+        }
+
+        .task-item {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+            padding: 16px 20px;
+            transition: all 0.25s ease;
+            animation: slideIn 0.35s ease;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .task-item:hover {
+            border-color: rgba(108, 92, 231, 0.15);
+            background: var(--bg-card-hover);
+        }
+
+        .task-number {
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            background: rgba(108, 92, 231, 0.12);
+            color: var(--accent-light);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 13px;
+            font-weight: 700;
+            flex-shrink: 0;
+        }
+
+        .task-info {
+            flex: 1;
+        }
+
+        .task-name {
+            font-size: 15px;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+
+        .task-duration {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-top: 2px;
+        }
+
+        .task-remove {
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            background: transparent;
+            border: none;
+            color: var(--text-muted);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+            transition: all 0.2s ease;
+        }
+
+        .task-remove:hover {
+            background: rgba(255, 107, 107, 0.12);
+            color: var(--danger);
+        }
+
+        .actions-row {
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 48px 20px;
+            color: var(--text-muted);
+        }
+
+        .empty-state .empty-icon {
+            font-size: 48px;
+            margin-bottom: 16px;
+            opacity: 0.3;
+        }
+
+        .empty-state p {
+            font-size: 14px;
+            line-height: 1.6;
+        }
+
+        /* ==================== */
+        /* === TIMER SCREEN === */
+        /* ==================== */
+        .timer-screen {
+            position: fixed;
+            inset: 0;
+            z-index: 100;
+            background: var(--bg-primary);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        .timer-screen.active {
+            opacity: 1;
+            pointer-events: all;
+        }
+
+        .timer-screen::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background:
+                radial-gradient(ellipse at 50% 30%, rgba(108, 92, 231, 0.1) 0%, transparent 60%),
+                radial-gradient(ellipse at 50% 80%, rgba(0, 210, 211, 0.05) 0%, transparent 50%);
+            pointer-events: none;
+        }
+
+        .timer-content {
+            position: relative;
+            z-index: 1;
+            text-align: center;
+            width: 100%;
+            max-width: 700px;
+            padding: 24px;
+        }
+
+        .timer-progress-info {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            margin-bottom: 12px;
+            font-size: 13px;
+            color: var(--text-muted);
+            font-weight: 500;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+        }
+
+        .timer-task-name {
+            font-size: clamp(36px, 7vw, 64px);
+            font-weight: 800;
+            letter-spacing: -2px;
+            line-height: 1.1;
+            margin-bottom: 48px;
+            background: linear-gradient(135deg, var(--text-primary) 30%, var(--accent-light) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            animation: fadeUp 0.6s ease;
+        }
+
+        @keyframes fadeUp {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* === COUNTDOWN RING === */
+        .timer-ring-container {
+            position: relative;
+            width: 280px;
+            height: 280px;
+            margin: 0 auto 48px;
+        }
+
+        .timer-ring-svg {
+            width: 100%;
+            height: 100%;
+            transform: rotate(-90deg);
+        }
+
+        .timer-ring-bg {
+            fill: none;
+            stroke: rgba(255, 255, 255, 0.04);
+            stroke-width: 5;
+        }
+
+        .timer-ring-progress {
+            fill: none;
+            stroke: url(#ringGradient);
+            stroke-width: 5;
+            stroke-linecap: round;
+            transition: stroke-dashoffset 1s linear;
+        }
+
+        .timer-ring-progress.overtime {
+            stroke: url(#ringGradientDanger);
+            animation: ringPulse 2s ease-in-out infinite;
+        }
+
+        @keyframes ringPulse {
+
+            0%,
+            100% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0.6;
+            }
+        }
+
+        .timer-display {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+        }
+
+        .timer-time {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 56px;
+            font-weight: 700;
+            color: var(--text-primary);
+            letter-spacing: -2px;
+            line-height: 1;
+            transition: color 0.3s ease;
+        }
+
+        .timer-time.overtime {
+            color: var(--danger);
+            font-size: 48px;
+        }
+
+        .timer-label {
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            margin-top: 6px;
+        }
+
+        .overtime-badge {
+            display: none;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            margin-top: 12px;
+            padding: 6px 14px;
+            border-radius: 20px;
+            background: rgba(255, 107, 107, 0.1);
+            border: 1px solid rgba(255, 107, 107, 0.2);
+            color: var(--danger);
+            font-size: 12px;
+            font-weight: 600;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            animation: fadeIn 0.4s ease;
+        }
+
+        .overtime-badge.visible {
+            display: inline-flex;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+            }
+
+            to {
+                opacity: 1;
+            }
+        }
+
+        .extra-time-display {
+            display: none;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 20px;
+            font-weight: 600;
+            color: var(--warning);
+            margin-top: 8px;
+            animation: fadeIn 0.4s ease;
+        }
+
+        .extra-time-display.visible {
+            display: block;
+        }
+
+        /* Timer action buttons */
+        .timer-actions {
+            display: flex;
+            gap: 16px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        .btn-finish {
+            background: linear-gradient(135deg, var(--accent), #8b7cf7);
+            color: white;
+            padding: 16px 40px;
+            font-size: 16px;
+            border-radius: 14px;
+            box-shadow: 0 6px 24px var(--accent-glow);
+        }
+
+        .btn-finish:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 32px var(--accent-glow);
+        }
+
+        .btn-timer-ghost {
+            background: rgba(255, 255, 255, 0.05);
+            color: var(--text-secondary);
+            border: 1px solid var(--border);
+            padding: 16px 28px;
+            font-size: 15px;
+            border-radius: 14px;
+        }
+
+        .btn-timer-ghost:hover {
+            background: rgba(255, 255, 255, 0.1);
+            color: var(--text-primary);
+        }
+
+        /* Timer top bar */
+        .timer-top-bar {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            padding: 20px 28px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            z-index: 2;
+        }
+
+        .timer-total {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 14px;
+            color: var(--text-muted);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .timer-total span {
+            color: var(--accent-light);
+            font-weight: 600;
+        }
+
+        .btn-back {
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid var(--border);
+            color: var(--text-secondary);
+            padding: 8px 16px;
+            font-size: 13px;
+            border-radius: 8px;
+        }
+
+        .btn-back:hover {
+            color: var(--text-primary);
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        /* === COMPLETED SCREEN === */
+        .completed-content {
+            text-align: center;
+            animation: fadeUp 0.6s ease;
+        }
+
+        .completed-icon {
+            font-size: 72px;
+            margin-bottom: 24px;
+        }
+
+        .completed-content h2 {
+            font-size: 36px;
+            font-weight: 800;
+            margin-bottom: 12px;
+            letter-spacing: -1px;
+        }
+
+        .completed-content p {
+            color: var(--text-secondary);
+            font-size: 16px;
+            margin-bottom: 8px;
+        }
+
+        .completed-stats {
+            display: flex;
+            gap: 32px;
+            justify-content: center;
+            margin: 32px 0;
+            flex-wrap: wrap;
+        }
+
+        .completed-stat {
+            text-align: center;
+        }
+
+        .completed-stat .value {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 28px;
+            font-weight: 700;
+            color: var(--accent-light);
+        }
+
+        .completed-stat .label {
+            font-size: 12px;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            margin-top: 4px;
+        }
+
+        /* === PROGRESS BAR === */
+        .progress-track {
+            width: 100%;
+            max-width: 400px;
+            height: 4px;
+            background: rgba(255, 255, 255, 0.06);
+            border-radius: 4px;
+            margin: 0 auto 48px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--accent), var(--success));
+            border-radius: 4px;
+            transition: width 0.4s ease;
+        }
+
+        /* Responsive */
+        @media (max-width: 600px) {
+            .form-row {
+                grid-template-columns: 1fr;
+            }
+
+            .form-row .field.time-field input {
+                width: 100%;
+            }
+
+            .timer-ring-container {
+                width: 220px;
+                height: 220px;
+            }
+
+            .timer-time {
+                font-size: 44px;
+            }
+
+            .timer-time.overtime {
+                font-size: 36px;
+            }
+
+            .timer-task-name {
+                margin-bottom: 32px;
+            }
+        }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.08);
+            border-radius: 3px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(255, 255, 255, 0.12);
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- ============ MAIN SCREEN ============ -->
+    <div class="app-container" id="mainScreen">
+        <header class="header">
+            <div class="logo">TaskFlow</div>
+            <h1>Timer de Tarefas</h1>
+            <p>Organize, cronometre e conquiste cada tarefa.</p>
+        </header>
+
+        <div class="total-bar">
+            <span class="label">Tempo Total Estimado</span>
+            <span class="time" id="totalEstimated">00:00:00</span>
+        </div>
+
+        <!-- Form -->
+        <div class="form-section">
+            <div class="form-title">
+                <span class="icon">+</span>
+                Nova Tarefa
+            </div>
+            <div class="form-row">
+                <div class="field">
+                    <label>Nome da Tarefa</label>
+                    <input type="text" id="taskName" placeholder="Ex: Reunião de equipe" autocomplete="off">
+                </div>
+                <div class="field time-field">
+                    <label>Horas</label>
+                    <input type="number" id="taskHours" min="0" max="99" value="0">
+                </div>
+                <div class="field time-field">
+                    <label>Min</label>
+                    <input type="number" id="taskMinutes" min="0" max="59" value="20">
+                </div>
+                <div class="field">
+                    <label>&nbsp;</label>
+                    <button class="btn btn-primary" onclick="addTask()">Adicionar</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Task List -->
+        <div id="taskListArea" style="display:none;">
+            <div class="task-list-header">
+                <h3>Fila de Tarefas</h3>
+                <span class="task-count" id="taskCount">0 tarefas</span>
+            </div>
+            <div class="task-list" id="taskList"></div>
+            <div class="actions-row">
+                <button class="btn btn-start" onclick="startTimer()">▶ Iniciar Sessão</button>
+                <button class="btn btn-danger" onclick="clearAll()">Limpar Tudo</button>
+            </div>
+        </div>
+
+        <div id="emptyState" class="empty-state">
+            <div class="empty-icon">⏱</div>
+            <p>Nenhuma tarefa adicionada ainda.<br>Adicione tarefas acima para começar.</p>
+        </div>
+    </div>
+
+    <!-- ============ TIMER SCREEN ============ -->
+    <div class="timer-screen" id="timerScreen">
+        <!-- SVG Gradients -->
+        <svg width="0" height="0" style="position:absolute;">
+            <defs>
+                <linearGradient id="ringGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" style="stop-color:#6c5ce7" />
+                    <stop offset="100%" style="stop-color:#00d2d3" />
+                </linearGradient>
+                <linearGradient id="ringGradientDanger" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" style="stop-color:#ff6b6b" />
+                    <stop offset="100%" style="stop-color:#feca57" />
+                </linearGradient>
+            </defs>
+        </svg>
+
+        <!-- Top bar -->
+        <div class="timer-top-bar">
+            <button class="btn btn-back" onclick="backToMain()">← Voltar</button>
+            <div class="timer-total">
+                Tempo total: <span id="timerTotalElapsed">00:00:00</span>
+            </div>
+        </div>
+
+        <div class="timer-content" id="timerRunning">
+            <div class="timer-progress-info">
+                Tarefa <strong id="timerCurrent">1</strong> de <strong id="timerTotal">3</strong>
+            </div>
+
+            <div class="progress-track">
+                <div class="progress-fill" id="progressFill" style="width:0%"></div>
+            </div>
+
+            <div class="timer-task-name" id="timerTaskName">Nome da Tarefa</div>
+
+            <!-- Ring -->
+            <div class="timer-ring-container">
+                <svg class="timer-ring-svg" viewBox="0 0 280 280">
+                    <circle class="timer-ring-bg" cx="140" cy="140" r="125" />
+                    <circle class="timer-ring-progress" id="ringProgress" cx="140" cy="140" r="125"
+                        stroke-dasharray="785.4" stroke-dashoffset="0" />
+                </svg>
+                <div class="timer-display">
+                    <div class="timer-time" id="timerTime">05:00</div>
+                    <div class="timer-label" id="timerLabelText">restante</div>
+                </div>
+            </div>
+
+            <div class="overtime-badge" id="overtimeBadge">⚠ Tempo Extra</div>
+            <div class="extra-time-display" id="extraTimeDisplay">+00:00</div>
+
+            <div class="timer-actions" style="margin-top: 32px;">
+                <button class="btn btn-timer-ghost" onclick="pauseResume()" id="pauseBtn">⏸ Pausar</button>
+                <button class="btn btn-finish" onclick="finishTask()">Finalizar Tarefa →</button>
+            </div>
+        </div>
+
+        <!-- Completed view -->
+        <div class="timer-content" id="timerCompleted" style="display:none;">
+            <div class="completed-content">
+                <div class="completed-icon">🎉</div>
+                <h2>Sessão Concluída!</h2>
+                <p>Todas as tarefas foram finalizadas.</p>
+                <div class="completed-stats">
+                    <div class="completed-stat">
+                        <div class="value" id="statTasks">0</div>
+                        <div class="label">Tarefas</div>
+                    </div>
+                    <div class="completed-stat">
+                        <div class="value" id="statTime">00:00</div>
+                        <div class="label">Tempo Total</div>
+                    </div>
+                    <div class="completed-stat">
+                        <div class="value" id="statExtra">00:00</div>
+                        <div class="label">Tempo Extra</div>
+                    </div>
+                </div>
+                <div class="actions-row">
+                    <button class="btn btn-start" onclick="restartSession()">↻ Reiniciar Sessão</button>
+                    <button class="btn btn-ghost" onclick="backToMain()">Voltar ao Início</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ============ STATE ============
+        let tasks = [];
+        let currentTaskIndex = 0;
+        let timerInterval = null;
+        let totalElapsedInterval = null;
+        let remainingSeconds = 0;
+        let extraSeconds = 0;
+        let isOvertime = false;
+        let isPaused = false;
+        let totalSessionSeconds = 0;
+        let totalExtraSeconds = 0;
+
+        const CIRCUMFERENCE = 2 * Math.PI * 125;
+
+        // ============ DOM REFS ============
+        const $ = id => document.getElementById(id);
+
+        // ============ HELPERS ============
+        function fmt(secs) {
+            const h = Math.floor(secs / 3600);
+            const m = Math.floor((secs % 3600) / 60);
+            const s = secs % 60;
+            if (h > 0) return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+            return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+        }
+
+        function fmtFull(secs) {
+            const h = Math.floor(secs / 3600);
+            const m = Math.floor((secs % 3600) / 60);
+            const s = secs % 60;
+            return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+        }
+
+        // ============ TASK MANAGEMENT ============
+        function addTask() {
+            const name = $('taskName').value.trim();
+            const hours = parseInt($('taskHours').value) || 0;
+            const minutes = parseInt($('taskMinutes').value) || 0;
+            const totalSecs = hours * 3600 + minutes * 60;
+
+            if (!name) { $('taskName').focus(); return; }
+            if (totalSecs <= 0) { $('taskMinutes').focus(); return; }
+
+            tasks.push({ name, totalSeconds: totalSecs, extraTime: 0, actualTime: 0 });
+            $('taskName').value = '';
+            $('taskHours').value = '0';
+            $('taskMinutes').value = '20';
+            $('taskName').focus();
+            renderTasks();
+        }
+
+        // Enter key to add
+        document.addEventListener('keydown', e => {
+            if (e.key === 'Enter' && !$('timerScreen').classList.contains('active')) addTask();
+        });
+
+        function removeTask(index) {
+            tasks.splice(index, 1);
+            renderTasks();
+        }
+
+        function clearAll() {
+            tasks = [];
+            renderTasks();
+        }
+
+        function renderTasks() {
+            const list = $('taskList');
+            const area = $('taskListArea');
+            const empty = $('emptyState');
+
+            if (tasks.length === 0) {
+                area.style.display = 'none';
+                empty.style.display = 'block';
+            } else {
+                area.style.display = 'block';
+                empty.style.display = 'none';
+            }
+
+            $('taskCount').textContent = `${tasks.length} tarefa${tasks.length !== 1 ? 's' : ''}`;
+
+            let totalEst = tasks.reduce((a, t) => a + t.totalSeconds, 0);
+            $('totalEstimated').textContent = fmtFull(totalEst);
+
+            list.innerHTML = tasks.map((t, i) => `
+      <div class="task-item">
+        <div class="task-number">${i + 1}</div>
+        <div class="task-info">
+          <div class="task-name">${escapeHtml(t.name)}</div>
+          <div class="task-duration">${fmt(t.totalSeconds)}</div>
+        </div>
+        <button class="task-remove" onclick="removeTask(${i})" title="Remover">×</button>
+      </div>
+    `).join('');
+        }
+
+        function escapeHtml(text) {
+            const d = document.createElement('div');
+            d.textContent = text;
+            return d.innerHTML;
+        }
+
+        // ============ TIMER ============
+        function startTimer() {
+            if (tasks.length === 0) return;
+            currentTaskIndex = 0;
+            totalSessionSeconds = 0;
+            totalExtraSeconds = 0;
+            tasks.forEach(t => { t.extraTime = 0; t.actualTime = 0; });
+
+            $('timerScreen').classList.add('active');
+            $('timerCompleted').style.display = 'none';
+            $('timerRunning').style.display = 'block';
+
+            startTotalElapsedCounter();
+            loadCurrentTask();
+        }
+
+        function loadCurrentTask() {
+            const task = tasks[currentTaskIndex];
+            isOvertime = false;
+            isPaused = false;
+            extraSeconds = 0;
+            remainingSeconds = task.totalSeconds;
+
+            $('timerCurrent').textContent = currentTaskIndex + 1;
+            $('timerTotal').textContent = tasks.length;
+            $('timerTaskName').textContent = task.name;
+            $('timerTime').textContent = fmt(remainingSeconds);
+            $('timerTime').classList.remove('overtime');
+            $('timerLabelText').textContent = 'restante';
+            $('overtimeBadge').classList.remove('visible');
+            $('extraTimeDisplay').classList.remove('visible');
+            $('pauseBtn').textContent = '⏸ Pausar';
+
+            const ring = $('ringProgress');
+            ring.classList.remove('overtime');
+            ring.style.strokeDasharray = CIRCUMFERENCE;
+            ring.style.strokeDashoffset = '0';
+
+            // Progress bar
+            const pct = ((currentTaskIndex) / tasks.length) * 100;
+            $('progressFill').style.width = pct + '%';
+
+            clearInterval(timerInterval);
+            timerInterval = setInterval(tickTimer, 1000);
+        }
+
+        function tickTimer() {
+            if (isPaused) return;
+
+            const task = tasks[currentTaskIndex];
+
+            if (!isOvertime) {
+                remainingSeconds--;
+                task.actualTime++;
+                const ring = $('ringProgress');
+                const progress = 1 - (remainingSeconds / task.totalSeconds);
+                ring.style.strokeDashoffset = (progress * CIRCUMFERENCE).toString();
+
+                if (remainingSeconds <= 0) {
+                    isOvertime = true;
+                    $('timerTime').classList.add('overtime');
+                    $('timerLabelText').textContent = 'esgotado';
+                    $('overtimeBadge').classList.add('visible');
+                    $('extraTimeDisplay').classList.add('visible');
+                    $('ringProgress').classList.add('overtime');
+                    ring.style.strokeDashoffset = '0';
+                } else {
+                    $('timerTime').textContent = fmt(remainingSeconds);
+                }
+            } else {
+                extraSeconds++;
+                task.extraTime = extraSeconds;
+                task.actualTime++;
+                totalExtraSeconds++;
+                $('timerTime').textContent = '00:00';
+                $('extraTimeDisplay').textContent = '+' + fmt(extraSeconds);
+
+                // Spin ring in overtime
+                const ring = $('ringProgress');
+                const spin = (extraSeconds % 60) / 60;
+                ring.style.strokeDashoffset = (spin * CIRCUMFERENCE).toString();
+            }
+
+            totalSessionSeconds++;
+            $('timerTotalElapsed').textContent = fmtFull(totalSessionSeconds);
+        }
+
+        function startTotalElapsedCounter() {
+            // Total is tracked inside tickTimer already
+        }
+
+        function pauseResume() {
+            isPaused = !isPaused;
+            $('pauseBtn').textContent = isPaused ? '▶ Retomar' : '⏸ Pausar';
+        }
+
+        function finishTask() {
+            clearInterval(timerInterval);
+
+            currentTaskIndex++;
+            const pct = (currentTaskIndex / tasks.length) * 100;
+            $('progressFill').style.width = pct + '%';
+
+            if (currentTaskIndex >= tasks.length) {
+                showCompleted();
+            } else {
+                loadCurrentTask();
+            }
+        }
+
+        function showCompleted() {
+            $('timerRunning').style.display = 'none';
+            $('timerCompleted').style.display = 'block';
+
+            $('statTasks').textContent = tasks.length;
+            $('statTime').textContent = fmtFull(totalSessionSeconds);
+            $('statExtra').textContent = fmtFull(totalExtraSeconds);
+            $('progressFill').style.width = '100%';
+        }
+
+        function restartSession() {
+            $('timerCompleted').style.display = 'none';
+            $('timerRunning').style.display = 'block';
+            currentTaskIndex = 0;
+            totalSessionSeconds = 0;
+            totalExtraSeconds = 0;
+            tasks.forEach(t => { t.extraTime = 0; t.actualTime = 0; });
+            loadCurrentTask();
+        }
+
+        function backToMain() {
+            clearInterval(timerInterval);
+            $('timerScreen').classList.remove('active');
+            $('timerCompleted').style.display = 'none';
+            $('timerRunning').style.display = 'block';
+        }
+
+        // Init
+        renderTasks();
+    </script>
+</body>
+
+</html>
