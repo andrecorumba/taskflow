@@ -36,7 +36,7 @@ No build tools or dependencies required. Just open the file in your browser:
 
 ```bash
 # Clone the repository
-git clone https://github.com/YOUR_USERNAME/taskflow.git
+git clone https://github.com/andrecorumba/taskflow.git
 cd taskflow
 
 # Open in your browser
